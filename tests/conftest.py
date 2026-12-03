@@ -71,3 +71,8 @@ def database_url():
 def connection(database_url):
     with psycopg.connect(database_url, autocommit=True, connect_timeout=5) as connection:
         yield connection
+
+
+@pytest.fixture
+def empty_database(connection):
+    connection.execute("TRUNCATE bookings, spots, lots")
