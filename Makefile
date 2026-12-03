@@ -1,4 +1,4 @@
-.PHONY: install fmt lint test check db-down db-up db-migrate
+.PHONY: install fmt lint test check db-down db-up db-migrate db-seed
 
 install:
 	uv sync --locked
@@ -20,6 +20,9 @@ db-down:
 
 db-migrate:
 	uv run alembic upgrade head
+
+db-seed:
+	uv run seed-lots
 
 check:
 	uv run ruff format --check .

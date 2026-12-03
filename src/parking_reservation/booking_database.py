@@ -17,17 +17,19 @@ class BookingDatabase:
     def all(self) -> list[Booking]:
         rows = self._connection.execute("""
             SELECT
-                id, lot, spot, license_plate, driver,
+                id, spot_id, license_plate, driver,
                 start_time, end_time, hourly_rate, total, status
             FROM bookings
             """).fetchall()
 
+        spots_by_id = {
+            spot.id: (lot, spot) for lot in self.lots.lots().values() for spot in lot.spots
+        }
         bookings: list[Booking] = []
         for row in rows:
             (
                 booking_id,
-                lot_number,
-                spot_number,
+                spot_id,
                 license_plate,
                 driver_name,
                 start_time,
@@ -37,12 +39,12 @@ class BookingDatabase:
                 status,
             ) = row
 
-            lot = self.lots.get(lot_number)
+            lot, spot = spots_by_id[spot_id]
             bookings.append(
                 Booking(
                     id=booking_id,
                     lot=lot,
-                    spot=lot.get_spot(spot_number),
+                    spot=spot,
                     vehicle=Vehicle(
                         license_plate=license_plate,
                         driver=Driver(name=driver_name),
@@ -61,15 +63,14 @@ class BookingDatabase:
         self._connection.execute(
             """
             INSERT INTO bookings (
-                id, lot, spot, license_plate, driver,
+                id, spot_id, license_plate, driver,
                 start_time, end_time, hourly_rate, total, status
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 booking.id,
-                booking.lot.number,
-                booking.spot.number,
+                booking.spot.id,
                 booking.vehicle.license_plate,
                 booking.vehicle.driver.name,
                 booking.start_time,
