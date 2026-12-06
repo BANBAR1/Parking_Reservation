@@ -8,11 +8,14 @@ from alembic.config import Config
 
 from parking_reservation.booking_database import BookingDatabase
 from parking_reservation.errors import SpotAlreadyBookedError
+from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import (
     Booking,
     BookingStatus,
     Driver,
-    LotCollection,
+    ParkingSpot,
+    SpotStatus,
+    SpotType,
     Vehicle,
 )
 from parking_reservation.reservation import (
@@ -23,18 +26,15 @@ from parking_reservation.reservation import (
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 BOOKING_START = datetime(2027, 3, 2, 8, tzinfo=UTC)
 
-
-@pytest.fixture(autouse=True)
-def clear_bookings_table(connection):
-    connection.execute("TRUNCATE TABLE bookings")
+pytestmark = pytest.mark.usefixtures("empty_database")
 
 
 @pytest.fixture
-def lots(make_lot, spot):
+def lots(make_lot, spot, database_url):
     lot = make_lot(spot, number=32)
-    collection = LotCollection()
-    collection.add(lot)
-    return collection
+    lot_database = LotDatabase(database_url)
+    lot_database.add(lot)
+    return lot_database.all()
 
 
 @pytest.fixture
@@ -159,12 +159,74 @@ def test_adding_the_same_booking_twice_is_rejected(make_storage, lots, vehicle, 
     assert len(storage.all()) == 1
 
 
+def test_database_rejects_booking_for_unknown_spot(make_lot, make_storage, lots, vehicle):
+    unknown_spot = ParkingSpot(
+        number=1,
+        status=SpotStatus.AVAILABLE,
+        type=SpotType.GENERAL,
+    )
+    unknown_lot = make_lot(unknown_spot, number=99)
+    booking = Booking(
+        lot=unknown_lot,
+        spot=unknown_spot,
+        vehicle=vehicle,
+        start_time=BOOKING_START,
+        end_time=BOOKING_START + timedelta(hours=2),
+        hourly_rate=Decimal("2.50"),
+        total=Decimal("5.00"),
+    )
+
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        make_storage(lots).add(booking)
+
+
+def test_booking_follows_spot_when_spot_numbers_swap(
+    make_lot, make_storage, vehicle, database_url, connection
+):
+    spot_6 = ParkingSpot(number=6, status=SpotStatus.AVAILABLE, type=SpotType.GENERAL)
+    spot_7 = ParkingSpot(number=7, status=SpotStatus.AVAILABLE, type=SpotType.DISABLED)
+    lot_database = LotDatabase(database_url)
+    lot_database.add(make_lot(spot_6, spot_7, number=32))
+    lots = lot_database.all()
+    lot = lots.get(32)
+    booking_spot = lot.get_spot(6)
+    make_service(make_storage(lots)).reserve(make_request(lot, booking_spot, vehicle))
+
+    connection.execute(
+        "UPDATE spots SET number = number + 100 WHERE lot_id = %s",
+        (lot.id,),
+    )
+    connection.execute(
+        """
+        UPDATE spots
+        SET number = CASE number WHEN 106 THEN 7 WHEN 107 THEN 6 END
+        WHERE lot_id = %s
+        """,
+        (lot.id,),
+    )
+
+    updated_lots = lot_database.all()
+    restored_booking = make_storage(updated_lots).all()[0]
+
+    assert restored_booking.spot.id == booking_spot.id
+    assert restored_booking.spot.number == 7
+
+
 def test_migration_downgrades_and_upgrades(connection, database_url):
     config = Config("alembic.ini")
     config.attributes["database_url"] = database_url
 
     command.downgrade(config, "base")
-    assert connection.execute("SELECT to_regclass('public.bookings')").fetchone() == (None,)
+    for table in ("bookings", "lots", "spots"):
+        assert connection.execute("SELECT to_regclass(%s)", (f"public.{table}",)).fetchone() == (
+            None,
+        )
 
     command.upgrade(config, "head")
-    assert connection.execute("SELECT to_regclass('public.bookings')").fetchone() == ("bookings",)
+    tables = {
+        row[0]
+        for row in connection.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+        ).fetchall()
+    }
+    assert {"alembic_version", "bookings", "lots", "spots"} <= tables

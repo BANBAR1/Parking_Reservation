@@ -4,12 +4,14 @@ from pathlib import Path
 from typing import TypeGuard
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from parking_reservation.config import database_url
 from parking_reservation.errors import (
     InvalidEnumError,
     InvalidTimezoneKeyError,
     KeyMissingError,
     LotDescriptionKeyValueError,
 )
+from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import (
     Location,
     LocationType,
@@ -124,3 +126,10 @@ def _require_keys(data: dict[str, object], keys: tuple[str, ...], what: str) -> 
     for key in keys:
         if key not in data:
             raise KeyMissingError(f"{what} is missing required key {key!r}")
+
+
+def main() -> None:
+    lots = load(Path(__file__).resolve().parents[2] / "data" / "parking_lot.json")
+    database = LotDatabase(database_url())
+    for lot in lots:
+        database.add(lot)

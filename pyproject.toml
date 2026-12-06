@@ -12,6 +12,9 @@ dependencies = [
     "alembic"
 ]
 
+[project.scripts]
+seed-lots = "parking_reservation.seed:main"
+
 [tool.ruff]
 line-length = 100
 

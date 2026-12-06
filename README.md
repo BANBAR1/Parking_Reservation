@@ -22,10 +22,11 @@ uv run pre-commit install
 ```bash
 make db-up
 make db-migrate
+make db-seed
 uv run python -m parking_reservation
 ```
 
-`make db-up` starts the app's PostgreSQL database and waits until it is ready. `make db-migrate` applies pending schema migrations before the app uses the database. The app uses the database from `compose.yaml` by default.
+`make db-up` starts the app's PostgreSQL database and waits until it is ready. `make db-migrate` applies pending schema migrations before the app uses the database. `make db-seed` loads the demo lots from `data/parking_lot.json` into the database. The app uses the database from `compose.yaml` by default.
 
 Run `make db-migrate` again whenever a new migration is added.
 
