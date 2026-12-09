@@ -4,7 +4,6 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import (
     LocationType,
     LotStatus,
@@ -14,20 +13,21 @@ from parking_reservation.models import (
     SpotStatus,
     SpotType,
 )
+from parking_reservation.storage.postgres.lots import PostgresLotRepository
 
 pytestmark = pytest.mark.usefixtures("empty_database")
 
 
 @pytest.fixture
-def lot_database(database_url):
-    return LotDatabase(database_url)
+def lot_repository(database_url):
+    return PostgresLotRepository(database_url)
 
 
-def test_first_database_read_has_no_lots(lot_database):
-    assert lot_database.all().lots() == {}
+def test_first_database_read_has_no_lots(lot_repository):
+    assert lot_repository.all().lots() == {}
 
 
-def test_lot_and_spots_round_trip_with_ids_and_all_fields(lot_database, location):
+def test_lot_and_spots_round_trip_with_ids_and_all_fields(lot_repository, location):
     location = replace(location, type=LocationType.AIRPORT, name="Terminal parking")
     later_spot = ParkingSpot(
         number=8,
@@ -47,9 +47,9 @@ def test_lot_and_spots_round_trip_with_ids_and_all_fields(lot_database, location
         location=location,
         spots=[later_spot, earlier_spot],
     )
-    lot_database.add(lot)
+    lot_repository.add(lot)
 
-    restored = lot_database.all().get(lot.number)
+    restored = lot_repository.all().get(lot.number)
 
     expected_lot = vars(lot).copy()
     actual_lot = vars(restored).copy()
@@ -62,7 +62,7 @@ def test_lot_and_spots_round_trip_with_ids_and_all_fields(lot_database, location
         assert vars(actual_spot) == vars(expected_spots_by_id[actual_spot.id])
 
 
-def test_adding_fresh_copy_keeps_original_lot_and_spot_ids(lot_database, location, make_lot):
+def test_adding_fresh_copy_keeps_original_lot_and_spot_ids(lot_repository, location, make_lot):
     original_spot = ParkingSpot(
         number=1,
         status=SpotStatus.AVAILABLE,
@@ -70,8 +70,8 @@ def test_adding_fresh_copy_keeps_original_lot_and_spot_ids(lot_database, locatio
         floor=1,
     )
     original_lot = make_lot(original_spot, number=32, location=replace(location, name="North"))
-    lot_database.add(original_lot)
-    before = lot_database.all().get(32)
+    lot_repository.add(original_lot)
+    before = lot_repository.all().get(32)
 
     fresh_spot = ParkingSpot(
         number=1,
@@ -86,17 +86,17 @@ def test_adding_fresh_copy_keeps_original_lot_and_spot_ids(lot_database, locatio
         location=replace(location, name="Changed"),
         spots=[fresh_spot],
     )
-    lot_database.add(fresh_lot)
-    after = lot_database.all().get(32)
+    lot_repository.add(fresh_lot)
+    after = lot_repository.all().get(32)
 
     assert after.id == before.id
     assert vars(after) == vars(before)
     assert vars(after.spots[0]) == vars(before.spots[0])
 
 
-def test_database_rejects_duplicate_lot_number(lot_database, connection, make_lot, spot):
+def test_database_rejects_duplicate_lot_number(lot_repository, connection, make_lot, spot):
     lot = make_lot(spot, number=32)
-    lot_database.add(lot)
+    lot_repository.add(lot)
 
     with pytest.raises(psycopg.errors.UniqueViolation):
         connection.execute(
@@ -117,10 +117,10 @@ def test_database_rejects_duplicate_lot_number(lot_database, connection, make_lo
 
 
 def test_database_rejects_duplicate_spot_number_in_same_lot(
-    lot_database, connection, make_lot, spot
+    lot_repository, connection, make_lot, spot
 ):
     lot = make_lot(spot, number=32)
-    lot_database.add(lot)
+    lot_repository.add(lot)
 
     with pytest.raises(psycopg.errors.UniqueViolation):
         connection.execute(
@@ -132,13 +132,13 @@ def test_database_rejects_duplicate_spot_number_in_same_lot(
         )
 
 
-def test_database_allows_same_spot_number_in_different_lots(lot_database, make_lot, location):
+def test_database_allows_same_spot_number_in_different_lots(lot_repository, make_lot, location):
     first_spot = ParkingSpot(number=1, status=SpotStatus.AVAILABLE, type=SpotType.GENERAL)
     second_spot = ParkingSpot(number=1, status=SpotStatus.AVAILABLE, type=SpotType.GENERAL)
-    lot_database.add(make_lot(first_spot, number=32))
-    lot_database.add(make_lot(second_spot, number=63, location=location))
+    lot_repository.add(make_lot(first_spot, number=32))
+    lot_repository.add(make_lot(second_spot, number=63, location=location))
 
-    lots = lot_database.all()
+    lots = lot_repository.all()
 
     assert lots.get(32).get_spot(1).id == first_spot.id
     assert lots.get(63).get_spot(1).id == second_spot.id

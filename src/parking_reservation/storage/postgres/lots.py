@@ -18,7 +18,7 @@ from parking_reservation.models import (
 
 
 @dataclass
-class LotDatabase:
+class PostgresLotRepository:
     database_url: str
     _connection: psycopg.Connection = field(init=False, repr=False)
 
