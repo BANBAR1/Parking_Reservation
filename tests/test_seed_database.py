@@ -2,7 +2,7 @@ import pytest
 
 from parking_reservation import seed
 from parking_reservation.errors import KeyMissingError
-from parking_reservation.lot_database import LotDatabase
+from parking_reservation.storage.postgres.lots import PostgresLotRepository
 
 pytestmark = pytest.mark.usefixtures("empty_database")
 
@@ -21,9 +21,9 @@ def test_seed_command_is_safe_to_run_twice(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
 
     seed.main()
-    first_run = _snapshot(LotDatabase(database_url).all())
+    first_run = _snapshot(PostgresLotRepository(database_url).all())
     seed.main()
-    second_run = _snapshot(LotDatabase(database_url).all())
+    second_run = _snapshot(PostgresLotRepository(database_url).all())
 
     assert first_run
     assert second_run == first_run
@@ -39,4 +39,4 @@ def test_broken_seed_file_adds_nothing(database_url, monkeypatch, tmp_path):
     with pytest.raises(KeyMissingError):
         seed.main()
 
-    assert LotDatabase(database_url).all().lots() == {}
+    assert PostgresLotRepository(database_url).all().lots() == {}

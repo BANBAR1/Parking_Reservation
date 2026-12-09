@@ -6,9 +6,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from parking_reservation.booking_database import BookingDatabase
 from parking_reservation.errors import SpotAlreadyBookedError
-from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import (
     Booking,
     BookingStatus,
@@ -22,6 +20,8 @@ from parking_reservation.reservation import (
     BookingRequest,
     ReservationService,
 )
+from parking_reservation.storage.postgres.bookings import PostgresBookingRepository
+from parking_reservation.storage.postgres.lots import PostgresLotRepository
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 BOOKING_START = datetime(2027, 3, 2, 8, tzinfo=UTC)
@@ -32,15 +32,15 @@ pytestmark = pytest.mark.usefixtures("empty_database")
 @pytest.fixture
 def lots(make_lot, spot, database_url):
     lot = make_lot(spot, number=32)
-    lot_database = LotDatabase(database_url)
-    lot_database.add(lot)
-    return lot_database.all()
+    lot_repository = PostgresLotRepository(database_url)
+    lot_repository.add(lot)
+    return lot_repository.all()
 
 
 @pytest.fixture
 def make_storage(database_url):
     def create(lots):
-        return BookingDatabase(database_url, lots)
+        return PostgresBookingRepository(database_url, lots)
 
     return create
 
@@ -185,9 +185,9 @@ def test_booking_follows_spot_when_spot_numbers_swap(
 ):
     spot_6 = ParkingSpot(number=6, status=SpotStatus.AVAILABLE, type=SpotType.GENERAL)
     spot_7 = ParkingSpot(number=7, status=SpotStatus.AVAILABLE, type=SpotType.DISABLED)
-    lot_database = LotDatabase(database_url)
-    lot_database.add(make_lot(spot_6, spot_7, number=32))
-    lots = lot_database.all()
+    lot_repository = PostgresLotRepository(database_url)
+    lot_repository.add(make_lot(spot_6, spot_7, number=32))
+    lots = lot_repository.all()
     lot = lots.get(32)
     booking_spot = lot.get_spot(6)
     make_service(make_storage(lots)).reserve(make_request(lot, booking_spot, vehicle))
@@ -205,7 +205,7 @@ def test_booking_follows_spot_when_spot_numbers_swap(
         (lot.id,),
     )
 
-    updated_lots = lot_database.all()
+    updated_lots = lot_repository.all()
     restored_booking = make_storage(updated_lots).all()[0]
 
     assert restored_booking.spot.id == booking_spot.id
