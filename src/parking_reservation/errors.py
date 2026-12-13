@@ -5,6 +5,10 @@ class ParkingReservationError(Exception):
         super().__init__(self.message if message is None else message)
 
 
+class RateNotFoundError(ParkingReservationError):
+    message = "There is no hourly rate for the requested spot type"
+
+
 class ReservationError(ParkingReservationError):
     message = "Something went wrong with your reservation"
 
