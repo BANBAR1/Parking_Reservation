@@ -1,16 +1,16 @@
 from datetime import datetime
 
-from parking_reservation.booking_database import BookingDatabase
 from parking_reservation.config import database_url
 from parking_reservation.errors import ReservationError
-from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import Driver, SpotType, Vehicle
 from parking_reservation.reservation import BookingRequest, ReservationService
+from parking_reservation.storage.postgres.bookings import PostgresBookingRepository
+from parking_reservation.storage.postgres.lots import PostgresLotRepository
 
 
 def main() -> None:
     url = database_url()
-    lots = LotDatabase(url).all()
+    lots = PostgresLotRepository(url).all()
     lot = lots.get(32)
     spot = next(
         (candidate for candidate in lot.available_spots if candidate.type is SpotType.DISABLED),
@@ -21,7 +21,7 @@ def main() -> None:
 
     driver = Driver(name="Andrii")
     vehicle = Vehicle(license_plate="WZ12345", driver=driver)
-    service = ReservationService(storage=BookingDatabase(url, lots))
+    service = ReservationService(storage=PostgresBookingRepository(url, lots))
     print(f"Restored bookings: {len(service.bookings)}")
     start_time = datetime(2127, 9, 20, 0, 0, tzinfo=lot.location.timezone)
     end_time = datetime(2127, 9, 20, 0, 20, tzinfo=lot.location.timezone)

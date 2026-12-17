@@ -59,7 +59,7 @@ def load(path: Path, lots: LotCollection) -> list[Booking]:
 
 
 @dataclass
-class BookingFile:
+class JsonBookingRepository:
     path: Path
     lots: LotCollection
     _bookings: list[Booking] = field(default_factory=list[Booking], init=False)

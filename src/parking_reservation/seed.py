@@ -11,7 +11,6 @@ from parking_reservation.errors import (
     KeyMissingError,
     LotDescriptionKeyValueError,
 )
-from parking_reservation.lot_database import LotDatabase
 from parking_reservation.models import (
     Location,
     LocationType,
@@ -22,6 +21,7 @@ from parking_reservation.models import (
     SpotStatus,
     SpotType,
 )
+from parking_reservation.storage.postgres.lots import PostgresLotRepository
 
 
 def load(path: Path) -> list[ParkingLot]:
@@ -130,6 +130,6 @@ def _require_keys(data: dict[str, object], keys: tuple[str, ...], what: str) -> 
 
 def main() -> None:
     lots = load(Path(__file__).resolve().parents[2] / "data" / "parking_lot.json")
-    database = LotDatabase(database_url())
+    repository = PostgresLotRepository(database_url())
     for lot in lots:
-        database.add(lot)
+        repository.add(lot)

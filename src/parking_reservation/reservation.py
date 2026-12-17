@@ -32,7 +32,7 @@ class BookingRepository(Protocol):
 
 
 @dataclass
-class BookingMemory:
+class InMemoryBookingRepository:
     _bookings: list[Booking] = field(default_factory=list[Booking])
 
     def all(self) -> list[Booking]:

@@ -6,7 +6,7 @@ from parking_reservation.models import Booking, BookingStatus, Driver, LotCollec
 
 
 @dataclass
-class BookingDatabase:
+class PostgresBookingRepository:
     database_url: str
     lots: LotCollection
     _connection: psycopg.Connection = field(init=False, repr=False)
