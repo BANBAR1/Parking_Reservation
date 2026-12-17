@@ -6,19 +6,6 @@ from typing import Protocol
 from parking_reservation.models.parking import SpotType
 from parking_reservation.timekeeping import get_hours
 
-DEFAULT_HOURLY_RATES: dict[SpotType, Decimal] = {
-    SpotType.GENERAL: Decimal("2.50"),
-    SpotType.DISABLED: Decimal("1.00"),
-    SpotType.ELECTRIC_VEHICLES: Decimal("3.50"),
-    SpotType.MANAGEMENT: Decimal("0.00"),
-    SpotType.WORKERS: Decimal("0.00"),
-    SpotType.VISITORS: Decimal("0.00"),
-}
-
-
-def rate_for(spot_type: SpotType) -> Decimal:
-    return DEFAULT_HOURLY_RATES[spot_type]
-
 
 class PricingRule(Protocol):
     def calculate(self, rate: Decimal, duration: timedelta) -> Decimal: ...

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -18,6 +19,7 @@ from parking_reservation.models import (
     SpotType,
     Vehicle,
 )
+from parking_reservation.reservation import InMemoryRateRepository
 
 OSLO = ZoneInfo("Europe/Oslo")
 
@@ -38,6 +40,20 @@ def spot():
         number=1,
         status=SpotStatus.AVAILABLE,
         type=SpotType.GENERAL,
+    )
+
+
+@pytest.fixture
+def rates():
+    return InMemoryRateRepository(
+        {
+            SpotType.GENERAL: Decimal("2.50"),
+            SpotType.DISABLED: Decimal("1.00"),
+            SpotType.ELECTRIC_VEHICLES: Decimal("3.50"),
+            SpotType.MANAGEMENT: Decimal("0.00"),
+            SpotType.WORKERS: Decimal("0.00"),
+            SpotType.VISITORS: Decimal("0.00"),
+        }
     )
 
 
@@ -71,6 +87,18 @@ def database_url():
 def connection(database_url):
     with psycopg.connect(database_url, autocommit=True, connect_timeout=5) as connection:
         yield connection
+
+
+@pytest.fixture
+def restore_rates(connection):
+    saved = connection.execute("SELECT spot_type, hourly_rate FROM rates").fetchall()
+    yield
+    connection.execute("DELETE FROM rates")
+    for spot_type, hourly_rate in saved:
+        connection.execute(
+            "INSERT INTO rates (spot_type, hourly_rate) VALUES (%s, %s)",
+            (spot_type, hourly_rate),
+        )
 
 
 @pytest.fixture

@@ -6,6 +6,7 @@ from parking_reservation.models import Driver, SpotType, Vehicle
 from parking_reservation.reservation import BookingRequest, ReservationService
 from parking_reservation.storage.postgres.bookings import PostgresBookingRepository
 from parking_reservation.storage.postgres.lots import PostgresLotRepository
+from parking_reservation.storage.postgres.rates import PostgresRateRepository
 
 
 def main() -> None:
@@ -21,7 +22,9 @@ def main() -> None:
 
     driver = Driver(name="Andrii")
     vehicle = Vehicle(license_plate="WZ12345", driver=driver)
-    service = ReservationService(storage=PostgresBookingRepository(url, lots))
+    service = ReservationService(
+        storage=PostgresBookingRepository(url, lots), rates=PostgresRateRepository(url)
+    )
     print(f"Restored bookings: {len(service.bookings)}")
     start_time = datetime(2127, 9, 20, 0, 0, tzinfo=lot.location.timezone)
     end_time = datetime(2127, 9, 20, 0, 20, tzinfo=lot.location.timezone)

@@ -81,9 +81,15 @@ The package lives under `src/` rather than at the repo root — this keeps the i
 
 See [#5](https://github.com/BANBAR1/Parking_Reservation/issues/5) for the full branching workflow.
 
-## Hourly rate location
+## Hourly rates
 
-The hourly rate is captured on the Booking at creation time rather than looked up later when the cost is calculated. That freezes the price the driver agreed to, so a later change to the default rates cannot silently rewrite an existing booking.
+Current hourly rates are stored in the PostgreSQL `rates` table, one row per spot type. The migration inserts the starting rates. To change a rate, run an `UPDATE` against the app's database. For example, to set the disabled-spot rate to 1.50 per hour:
+
+```bash
+docker compose exec db psql -U roman -d parking -c "UPDATE rates SET hourly_rate = 1.50 WHERE spot_type = 'DISABLED'"
+```
+
+The next booking for that spot type uses the updated rate. Each booking saves its hourly rate and total when it is created, so changing a rate does not change existing bookings.
 
 ## Booking timezones
 
